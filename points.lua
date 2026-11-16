@@ -114,7 +114,12 @@ do
         end
         local proxy_meta
         if point.path or point.nearby or point.related then
-            proxy_meta = {__index=point}
+            -- The point is folded already, and its requires carries the result.
+            -- A fold key it still shows through a defaults table would be
+            -- folded again into each satellite, doubling the requirement.
+            proxy_meta = {__index=function(_, key)
+                if not ns.foldedKeys[key] then return point[key] end
+            end}
         end
         if point.path then
             -- copy rather than prepending into the data table itself, which
