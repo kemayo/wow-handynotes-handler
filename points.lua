@@ -164,7 +164,8 @@ do
             end
         end
         -- and then variations on "also register this elsewhere":
-        if point.translate or point.parent or point.levels then
+        if point.translate or point.parent or point.world or point.levels then
+            -- a set, so two options naming the same map only make one point
             local translateTo = {}
             if point.translate then
                 for tzone in pairs(point.translate) do
@@ -178,6 +179,17 @@ do
                 if mapinfo and mapinfo.parentMapID and mapinfo.parentMapID ~= 0 then
                     local pzone = mapinfo.parentMapID
                     translateTo[pzone] = true
+                end
+            end
+            if point.world then
+                -- The overview maps above the point: Azeroth, and the map of all
+                -- the planes. Outland, Draenor and the Shadowlands only have the latter.
+                local mapinfo = C_Map.GetMapInfo(zone)
+                while mapinfo and mapinfo.parentMapID and mapinfo.parentMapID ~= 0 do
+                    mapinfo = C_Map.GetMapInfo(mapinfo.parentMapID)
+                    if mapinfo and (mapinfo.mapType == Enum.UIMapType.World or mapinfo.mapType == Enum.UIMapType.Cosmic) then
+                        translateTo[mapinfo.mapID] = true
+                    end
                 end
             end
             if point.levels then
