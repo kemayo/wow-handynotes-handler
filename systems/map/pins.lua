@@ -218,17 +218,30 @@ local function updateProviders()
     end
     -- a refresh takes fresh pins out of the pool with their anchors cleared, and
     -- nothing else places them until the canvas next changes scale
-    updatePinSize()
+    if visible then
+        updatePinSize()
+    end
 end
 
-WorldMapFrame:HookScript("OnHide", function()
+local function onMapShow()
+    overlay:RegisterEvent("PLAYER_REGEN_ENABLED")
+    overlay:RegisterEvent("PLAYER_REGEN_DISABLED")
+end
+
+local function onMapHide()
+    overlay:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    overlay:UnregisterEvent("PLAYER_REGEN_DISABLED")
+    ns.MapSystem:ReleaseLines()
     for _, provider in next, providers do
         provider.pool:ReleaseAll()
         if provider.OnMapHide then
             provider:OnMapHide()
         end
     end
-end)
+end
+
+WorldMapFrame:HookScript("OnShow", onMapShow)
+WorldMapFrame:HookScript("OnHide", onMapHide)
 
 function ns.MapSystem:UpdateProviders()
     updateProviders()
@@ -243,5 +256,6 @@ hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", updatePinSize)
 
 -- catch the map being open while combat-transitions occur
 overlay:SetScript("OnEvent", updateProviders)
-overlay:RegisterEvent("PLAYER_REGEN_ENABLED")
-overlay:RegisterEvent("PLAYER_REGEN_DISABLED")
+if WorldMapFrame:IsShown() then
+    onMapShow()
+end

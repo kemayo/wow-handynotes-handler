@@ -481,19 +481,34 @@ do
             HL:Refresh()
         end
     end)
+    local function hasRelevantPoints()
+        local playerMap = HBD:GetPlayerZone()
+        if playerMap and ns.points[playerMap] then
+            return true
+        end
+        if WorldMapFrame and WorldMapFrame:IsShown() then
+            local worldMap = WorldMapFrame:GetMapID()
+            if worldMap and ns.points[worldMap] then
+                return true
+            end
+        end
+        return false
+    end
     function HL:Refresh()
         HL:SendMessage("HandyNotes_NotifyUpdate", (myname:gsub("HandyNotes_", "")))
     end
     function HL:RefreshOnEvent(event)
+        if not hasRelevantPoints() then return end
         self:FillCaches()
         bucket:Show()
     end
     function HL:RefreshOnUnitEvent(requiredUnit, event, unit)
-        if unit == requiredUnit then
+        if unit == requiredUnit and hasRelevantPoints() then
             bucket:Show()
         end
     end
     function HL:RefreshIfUnrestricted(event, restrictionType, restrictionState)
+        if not hasRelevantPoints() then return end
         if restrictionState == Enum.AddOnRestrictionState.Activating then
             -- "a restriction is about to become active, but won't be enforced
             --  until event dispatch has completed" -- so getting valid data
