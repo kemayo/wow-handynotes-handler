@@ -22,12 +22,20 @@ local dataProvider = {
 }
 ns.RouteMiniMapDataProvider = dataProvider
 
+-- Track rotateMinimap on CVAR_UPDATE and only keep f shown (running OnUpdate)
+-- when rotating with active route pins on the minimap.
+local rotating = GetCVar("rotateMinimap") == "1"
+local f = CreateFrame("Frame")
+f:Hide()
+
 function dataProvider:RefreshAllData()
     -- if we're here really early for some reason
     if not ns.db then return end
 
-    HBDPins:RemoveAllMinimapIcons(self)
-    self:ReleaseAllPins()
+    if self.pinPool:GetNumActive() > 0 then
+        HBDPins:RemoveAllMinimapIcons(self)
+        self:ReleaseAllPins()
+    end
 
     if HandyNotes.db.profile.enabledPlugins[myname:gsub("HandyNotes_", "")] == false or not HandyNotes.db.profile.enabled then
         return
@@ -36,7 +44,10 @@ function dataProvider:RefreshAllData()
     if not ns.db.show_routes then return end
 
     -- if we either can't display anything meaningful, or are disabled
-    if GetCVar('rotateMinimap') == '1' and self.facing == nil then return end
+    if rotating then
+        self.facing = GetPlayerFacing()
+        if self.facing == nil then return end
+    end
 
     local uiMapID = HBD:GetPlayerZone()
     if not uiMapID then return end
@@ -77,17 +88,18 @@ function dataProvider:AcquirePin(...)
     pin:Show()
     pin:OnAcquired(...)
 
+    if rotating and not f:IsShown() then
+        f:Show()
+    end
+
     return pin
 end
 
 function dataProvider:ReleaseAllPins()
     self.pinPool:ReleaseAll()
+    f:Hide()
 end
 
--- Read on every CVAR_UPDATE rather than keyed on the variable's name, because
--- this is asked every frame and the event is rare.
-local rotating = GetCVar("rotateMinimap") == "1"
-local f = CreateFrame("Frame")
 f:RegisterEvent("MINIMAP_UPDATE_ZOOM")
 f:RegisterEvent("CVAR_UPDATE")
 f:SetScript("OnEvent", function(self, event, ...)
@@ -97,17 +109,18 @@ f:SetScript("OnEvent", function(self, event, ...)
         local now = GetCVar("rotateMinimap") == "1"
         if now ~= rotating then
             rotating = now
+            if not rotating then
+                f:Hide()
+            end
             dataProvider:UpdateMinimapRoutes()
         end
     end
 end)
 f:SetScript("OnUpdate", function(self)
-    if rotating then
-        local facing = GetPlayerFacing()
-        if facing ~= dataProvider.facing then
-            dataProvider.facing = facing
-            dataProvider:RefreshAllRotations()
-        end
+    local facing = GetPlayerFacing()
+    if facing ~= dataProvider.facing then
+        dataProvider.facing = facing
+        dataProvider:RefreshAllRotations()
     end
 end)
 
@@ -203,7 +216,7 @@ function ns.MinimapRoutePinMixin:OnAcquired(coord1, coord2, uiMapID, point, rout
     local x, y = (x1+x2)/2, (y1+y2)/2
     HBDPins:AddMinimapIconMap(dataProvider, self, uiMapID, x, y)
 
-    if GetCVar('rotateMinimap') == '1' then self:UpdateRotation() end
+    if rotating then self:UpdateRotation() end
 end
 function ns.MinimapRoutePinMixin:OnReleased()
     self.texture:SetRotation(0)

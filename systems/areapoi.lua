@@ -366,6 +366,19 @@ end
 
 do
     local timer
+    local watching = false
+    local watcher = CreateFrame("Frame")
+    watcher:SetScript("OnEvent", function(_, event)
+        if event == "AREA_POIS_UPDATED" then
+            areaPoi.ClearPresence()
+            areaPoi.ClearExpiries()
+        else
+            areaPoi.ClearSchedule()
+        end
+        scheduleNextCheck()
+        fireCallbacks()
+    end)
+
     local function nextChangeFor(areaPoiID)
         local soonest
         local function consider(seconds)
@@ -384,6 +397,13 @@ do
         return soonest
     end
     function scheduleNextCheck()
+        if not watching and next(tracked) then
+            watching = true
+            watcher:RegisterEvent("AREA_POIS_UPDATED")
+            if C_EventScheduler then
+                watcher:RegisterEvent("EVENT_SCHEDULER_UPDATE")
+            end
+        end
         if timer then
             timer:Cancel()
             timer = nil
@@ -403,20 +423,4 @@ do
             scheduleNextCheck()
         end)
     end
-
-    local watcher = CreateFrame("Frame")
-    watcher:RegisterEvent("AREA_POIS_UPDATED")
-    if C_EventScheduler then
-        watcher:RegisterEvent("EVENT_SCHEDULER_UPDATE")
-    end
-    watcher:SetScript("OnEvent", function(_, event)
-        if event == "AREA_POIS_UPDATED" then
-            areaPoi.ClearPresence()
-            areaPoi.ClearExpiries()
-        else
-            areaPoi.ClearSchedule()
-        end
-        scheduleNextCheck()
-        fireCallbacks()
-    end)
 end
